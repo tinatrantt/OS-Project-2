@@ -1,26 +1,49 @@
 public class Job {
     private static int jobCount = 0;
     private int jobID;
-    private int producer;
     private int payload;
     private int units;
     private int result;
+    private int seed;
 
-    public Job(int producer) {
-        this.jobID = jobCount++;
-        this.producer = producer;
+    public Job(String producer, int seed) {
+        this.jobID = ++jobCount;
+        this.seed = seed;
+
+        this.payload = calcPayload();
+        this.units = calcUnits();
+        this.result = calcResult();
     }
 
-    public void calcPayload(int seed) {
-        this.payload = ((37 * jobID) + (11 * seed)) % 1000;
+    public int calcPayload() {
+        return (((37 * jobID) + (11 * seed)) % 1000);
     }
 
-    public void calcUnits(int seed) {
-        this.units = 1 + ((jobID + seed) % 5);
+    public int calcUnits() {
+        return (1 + ((jobID + seed) % 5));
     }
 
-    public void calcResult(int seed) {
-        this.result = payload * units + jobID;
+    public int calcResult() {
+        return (payload * units + jobID);
     }
 
+    public int getPayload() {
+        return this.payload;
+    }
+
+    public int getUnits() {
+        return this.units;
+    }
+
+    public int getResult() {
+        return this.result;
+    }
+
+    public static int getJobCount() {
+        return jobCount;
+    }
+
+    public int getJobID() {
+        return this.jobID;
+    }
 }

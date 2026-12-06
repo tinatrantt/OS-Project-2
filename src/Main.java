@@ -1,11 +1,18 @@
 import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
+import java.io.PrintWriter;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.regex.PatternSyntaxException;
 
 public class Main {
+    private static String mode;
+    private static String filepath = "../traces/events.csv";
+    private static long elapsedMS;
+    static Buffer buffer;
     private static String[] keys = { "seed", "jobs", "producers", "consumers", "capacity", "delay_ms" };
     static HashMap<String, Integer> configs = new HashMap<>();
 
@@ -20,15 +27,81 @@ public class Main {
 
             } else {
                 System.out.println("Invalid mode selection.");
+                System.exit(1);
             }
 
-            // Read config file. If exception occurs, exit program.
+            mode = args[0];
+
+            // Read and check config file. If exception occurs, exit program.
             if (readConfig(args[1])) {
                 System.exit(1);
 
             } else if (checkConfig()) {
                 System.exit(1);
             }
+
+            System.out.println(configs);
+
+            // Create buffer based on mode
+            if (mode.equals("cv")) {
+                buffer = new BufferCV(configs.get("capacity"));
+            } else {
+                buffer = new BufferSem(configs.get("capacity"));
+            }
+
+            try {
+                PrintWriter pw = new PrintWriter(new BufferedWriter(new FileWriter(filepath, true)));
+                EventWriter.setEventWriter(pw);
+                EventWriter.setHeader();
+
+            } catch (IOException e) {
+                System.out.println("Config file could not be found or read.");
+                System.exit(0);
+            }
+
+            int numProducers = configs.get("producers");
+            int numConsumers = configs.get("consumers");
+
+            Producer.setMaxJobs(configs.get("jobs"));
+            Producer[] producers = new Producer[numProducers];
+            Consumer[] consumers = new Consumer[numConsumers];
+            String[] stopRecords = new String[numConsumers];
+
+            for (int i = 0; i < numProducers; i++) {
+                producers[i] = new Producer(buffer, configs.get("seed"));
+                producers[i].start();
+            }
+
+            for (int i = 0; i < numConsumers; i++) {
+                consumers[i] = new Consumer(buffer, configs.get("delay_ms"));
+                stopRecords[i] = "STOP_" + Integer.toString(i + 1);
+                consumers[i].start();
+            }
+
+            long startTime = System.nanoTime();
+
+            // Wait for the completion of all producers
+            for (Producer p : producers) {
+                p.join();
+            }
+
+            // Insert stop records into buffer
+            for (String record : stopRecords) {
+                try {
+                    buffer.put(record);
+                    EventWriter.saveEvent("MAIN", "STOP_ENQ", record, buffer.occupancy, "-");
+                } catch (InterruptedException e) {
+                    e.printStackTrace();
+                }
+            }
+
+            for (Consumer c : consumers) {
+                c.join();
+            }
+
+            EventWriter.closeEventWriter();
+            elapsedMS = System.nanoTime() - startTime;
+            printSummary();
 
         } else {
             System.out.println("Improper number of arguments.");
@@ -56,16 +129,19 @@ public class Main {
                         try {
                             configs.put(tokens[0], Integer.parseInt(tokens[1]));
                         } catch (NumberFormatException e) {
+                            reader.close();
                             System.out.println("[" + tokens[0] + "] key contains an invalid integer value.");
                             return true;
                         }
                     } else {
+                        reader.close();
                         System.out.println("[" + tokens[0] + "] key does not exist or is duplicated.");
                         System.out.println("Valid Keys: seed, jobs, producers, consumers, capacity, delay_ms");
                         return true;
                     }
 
                 } catch (PatternSyntaxException e) {
+                    reader.close();
                     System.out.println("Invalid config formatting.");
                     return true;
                 }
@@ -114,4 +190,17 @@ public class Main {
         }
         return false;
     }
+
+    private static void printSummary() {
+        String summary = "Jobs: " + Integer.toString(Job.getJobCount())
+                + "\nProduced: " + Integer.toString(Producer.getProduced())
+                + "\nDequeued: " + Integer.toString(Consumer.getDequeued())
+                + "\nCompleeted: " + Integer.toString(Consumer.getCompleted())
+                + "\nResult Sum: " + Integer.toString(Consumer.getResultSum())
+                + "\nMax Occupancy: " + Integer.toString(buffer.getMaxOccupancy())
+                + "\nElapsed Time (ms): " + Long.toString(elapsedMS);
+
+        System.out.println(summary);
+    }
+
 }

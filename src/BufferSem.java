@@ -1,27 +1,28 @@
-import java.util.LinkedList;
-import java.util.Queue;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.locks.ReentrantLock;
 
-public class BufferSem {
-    final int capacity;
-    Queue<Job> queue = new LinkedList<>();
-    final ReentrantLock mutex = new ReentrantLock();
+public class BufferSem extends Buffer {
     final Semaphore full;
     final Semaphore empty;
 
     public BufferSem(int capacity) {
-        this.capacity = capacity;
+        super(capacity);
         this.full = new Semaphore(0);
         this.empty = new Semaphore(capacity);
     }
 
-    public void produce(Job newJob) throws InterruptedException {
+    @Override
+    public void put(Object record) throws InterruptedException {
         empty.acquire();
         mutex.lock();
 
         try {
-            queue.add(newJob);
+            buffer.add(record);
+
+            ++occupancy;
+
+            if (occupancy > maxOccupancy) {
+                maxOccupancy = occupancy;
+            }
 
         } finally {
             mutex.unlock();
@@ -29,13 +30,15 @@ public class BufferSem {
         }
     }
 
-    public Job consumer() throws InterruptedException {
+    @Override
+    public Object get() throws InterruptedException {
         full.acquire();
         mutex.lock();
 
         try {
-            Job job = queue.poll();
-            return job;
+            Object record = buffer.poll();
+            --occupancy;
+            return record;
 
         } finally {
             // Executes before the return statement
@@ -43,5 +46,4 @@ public class BufferSem {
             empty.release();
         }
     }
-
 }
