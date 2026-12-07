@@ -1,3 +1,4 @@
+import java.io.IOException;
 import java.util.concurrent.Semaphore;
 
 public class BufferSem extends Buffer {
@@ -11,7 +12,7 @@ public class BufferSem extends Buffer {
     }
 
     @Override
-    public void put(Object record) throws InterruptedException {
+    public void put(Object record, String actor) throws InterruptedException, IOException {
         empty.acquire();
         mutex.lock();
 
@@ -24,6 +25,14 @@ public class BufferSem extends Buffer {
                 maxOccupancy = occupancy;
             }
 
+            if (record instanceof Job) {
+                Job newJob = (Job) record;
+                EventWriter.saveEvent(actor, "ENQ", Integer.toString(newJob.getJobID()), occupancy, "-");
+            } else {
+
+                EventWriter.saveEvent(actor, "STOP_ENQ", (String) record, occupancy, "-");
+            }
+
         } finally {
             mutex.unlock();
             full.release();
@@ -31,13 +40,24 @@ public class BufferSem extends Buffer {
     }
 
     @Override
-    public Object get() throws InterruptedException {
+    public Object get(String actor) throws InterruptedException, IOException {
         full.acquire();
         mutex.lock();
 
         try {
             Object record = buffer.poll();
             --occupancy;
+
+            if (record instanceof Job) {
+                Job job = (Job) record;
+                String jobID = Integer.toString(job.getJobID());
+
+                EventWriter.saveEvent(actor, "DEQ", jobID,
+                        occupancy, "-");
+            } else {
+                EventWriter.saveEvent(actor, "STOP_GET", (String) record, occupancy, "-");
+            }
+
             return record;
 
         } finally {
@@ -45,5 +65,14 @@ public class BufferSem extends Buffer {
             mutex.unlock();
             empty.release();
         }
+    }
+
+    @Override
+    public void getMutex(String actor, Job job) throws InterruptedException, IOException {
+        mutex.lock();
+        EventWriter.saveEvent(actor, "DONE", Integer.toString(job.getJobID()),
+                occupancy, job.getResult());
+        mutex.unlock();
+
     }
 }

@@ -1,3 +1,4 @@
+import java.io.IOException;
 import java.util.LinkedList;
 import java.util.Queue;
 import java.util.concurrent.locks.ReentrantLock;
@@ -17,8 +18,10 @@ public abstract class Buffer {
         return this.maxOccupancy;
     }
 
-    public abstract void put(Object record) throws InterruptedException;
+    public abstract void put(Object record, String actor) throws InterruptedException, IOException;
 
-    public abstract Object get() throws InterruptedException;
+    public abstract Object get(String actor) throws InterruptedException, IOException;
+
+    public abstract void getMutex(String actor, Job job) throws InterruptedException, IOException;
 
 }

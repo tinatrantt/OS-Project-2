@@ -1,3 +1,4 @@
+import java.io.IOException;
 import java.util.concurrent.locks.Condition;
 
 public class BufferCV extends Buffer {
@@ -9,7 +10,7 @@ public class BufferCV extends Buffer {
     }
 
     @Override
-    public void put(Object record) throws InterruptedException {
+    public void put(Object record, String actor) throws InterruptedException, IOException {
         mutex.lock();
 
         try {
@@ -27,6 +28,13 @@ public class BufferCV extends Buffer {
                     maxOccupancy = occupancy;
                 }
 
+                if (record instanceof Job) {
+                    Job newJob = (Job) record;
+                    EventWriter.saveEvent(actor, "ENQ", Integer.toString(newJob.getJobID()), occupancy, "-");
+                } else {
+                    EventWriter.saveEvent(actor, "STOP_ENQ", (String) record, occupancy, "-");
+                }
+
                 notEmpty.signal();
             }
 
@@ -37,7 +45,7 @@ public class BufferCV extends Buffer {
     }
 
     @Override
-    public Object get() throws InterruptedException {
+    public Object get(String actor) throws InterruptedException, IOException {
         mutex.lock();
         try {
             // Check if buffer is empty. If it is, consumer blocks
@@ -49,6 +57,17 @@ public class BufferCV extends Buffer {
             if (occupancy > 0) {
                 Object record = buffer.poll();
                 --occupancy;
+
+                if (record instanceof Job) {
+                    Job job = (Job) record;
+                    String jobID = Integer.toString(job.getJobID());
+
+                    EventWriter.saveEvent(actor, "DEQ", jobID,
+                            occupancy, "-");
+                } else {
+                    EventWriter.saveEvent(actor, "STOP_GET", (String) record, occupancy, "-");
+                }
+
                 notFull.signal();
                 return record;
             } else {
@@ -58,5 +77,13 @@ public class BufferCV extends Buffer {
         } finally {
             mutex.unlock();
         }
+    }
+
+    @Override
+    public void getMutex(String actor, Job job) throws InterruptedException, IOException {
+        mutex.lock();
+        EventWriter.saveEvent(actor, "DONE", Integer.toString(job.getJobID()),
+                occupancy, job.getResult());
+        mutex.unlock();
     }
 }

@@ -10,7 +10,7 @@ import java.util.regex.PatternSyntaxException;
 
 public class Main {
     private static String mode;
-    private static String filepath = "../traces/events.csv";
+    private static String filepath = "../traces";
     private static long elapsedMS;
     static Buffer buffer;
     private static String[] keys = { "seed", "jobs", "producers", "consumers", "capacity", "delay_ms" };
@@ -18,12 +18,14 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
         // Checking command line arguments for queue mode and config file
-        if (args.length == 2) {
+        if (args.length == 3) {
             if (args[0].equals("cv")) {
                 System.out.println("Condition Variable selected.");
+                filepath += "/cv";
 
             } else if (args[0].equals("sem")) {
                 System.out.println("Semaphore selected.");
+                filepath += "/sem";
 
             } else {
                 System.out.println("Invalid mode selection.");
@@ -50,12 +52,13 @@ public class Main {
             }
 
             try {
+                filepath += args[2] + "/events.csv";
                 PrintWriter pw = new PrintWriter(new BufferedWriter(new FileWriter(filepath, true)));
                 EventWriter.setEventWriter(pw);
                 EventWriter.setHeader();
 
             } catch (IOException e) {
-                System.out.println("Config file could not be found or read.");
+                System.out.println("events.csv file could not be created or invalid filepath.");
                 System.exit(0);
             }
 
@@ -88,8 +91,7 @@ public class Main {
             // Insert stop records into buffer
             for (String record : stopRecords) {
                 try {
-                    buffer.put(record);
-                    EventWriter.saveEvent("MAIN", "STOP_ENQ", record, buffer.occupancy, "-");
+                    buffer.put(record, "MAIN");
                 } catch (InterruptedException e) {
                     e.printStackTrace();
                 }
@@ -195,7 +197,7 @@ public class Main {
         String summary = "Jobs: " + Integer.toString(Job.getJobCount())
                 + "\nProduced: " + Integer.toString(Producer.getProduced())
                 + "\nDequeued: " + Integer.toString(Consumer.getDequeued())
-                + "\nCompleeted: " + Integer.toString(Consumer.getCompleted())
+                + "\nCompleted: " + Integer.toString(Consumer.getCompleted())
                 + "\nResult Sum: " + Integer.toString(Consumer.getResultSum())
                 + "\nMax Occupancy: " + Integer.toString(buffer.getMaxOccupancy())
                 + "\nElapsed Time (ms): " + Long.toString(elapsedMS);

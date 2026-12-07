@@ -31,23 +31,20 @@ public class Consumer extends Thread {
     public void run() {
         while (true) {
             try {
-                Object record = buffer.get();
+                Object record = buffer.get(consumerID);
 
                 if (record instanceof Job) {
                     Job job = (Job) record;
-                    String jobID = Integer.toString(job.getJobID());
-                    EventWriter.saveEvent(consumerID, "DEQ", jobID,
-                            buffer.occupancy, "-");
 
                     resultSum += job.getResult();
                     Thread.sleep(job.getUnits() * delay_ms);
-                    EventWriter.saveEvent(consumerID, "DONE", jobID,
-                            buffer.occupancy, job.getResult());
+
+                    // Obtain mutex to write DONE event
+                    buffer.getMutex(consumerID, job);
 
                     ++completed;
                     ++dequeued;
                 } else {
-                    EventWriter.saveEvent(consumerID, "STOP_GET", (String) record, buffer.occupancy, "-");
                     break;
                 }
 

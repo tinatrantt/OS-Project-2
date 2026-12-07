@@ -29,10 +29,8 @@ public class Producer extends Thread {
         while (Job.getJobCount() < maxJobs) {
             Job newJob = new Job(producerID, seed);
             try {
-                buffer.put(newJob);
+                buffer.put(newJob, producerID);
                 ++produced;
-
-                EventWriter.saveEvent(producerID, "ENQ", Integer.toString(newJob.getJobID()), buffer.occupancy, "-");
 
             } catch (InterruptedException | IOException e) {
                 e.printStackTrace();
