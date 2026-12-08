@@ -60,7 +60,7 @@ public class Main {
             int numProducers = configs.get("producers");
             int numConsumers = configs.get("consumers");
 
-            Producer.setMaxJobs(configs.get("jobs"));
+            Job.setMaxJobs(configs.get("jobs"));
             Producer[] producers = new Producer[numProducers];
             Consumer[] consumers = new Consumer[numConsumers];
             String[] stopRecords = new String[numConsumers];

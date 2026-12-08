@@ -3,7 +3,6 @@ import java.io.IOException;
 public class Producer extends Thread {
     private static int producerCount = 0;
     private static int produced = 0;
-    private static int maxJobs;
 
     private String producerID;
     private Buffer buffer;
@@ -15,10 +14,6 @@ public class Producer extends Thread {
         this.seed = seed;
     }
 
-    static void setMaxJobs(int maxJobs) {
-        Producer.maxJobs = maxJobs;
-    }
-
     static int getProduced() {
         return Producer.produced;
     }
@@ -26,11 +21,13 @@ public class Producer extends Thread {
     @Override
     public void run() {
         // Producer threads keep running until there are no more jobs
-        while (Job.getJobCount() < maxJobs) {
-            Job newJob = new Job(producerID, seed);
+        while (Job.getJobCount() < Job.maxJobs) {
             try {
-                buffer.put(newJob, producerID);
-                ++produced;
+                if (Job.getJobCount() < Job.maxJobs) {
+                    Job newJob = new Job(producerID, seed);
+                    buffer.put(newJob, producerID);
+                    ++produced;
+                }
 
             } catch (InterruptedException | IOException e) {
                 e.printStackTrace();

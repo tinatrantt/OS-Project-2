@@ -1,5 +1,6 @@
 public class Job {
     private static int jobCount = 0;
+    public static int maxJobs;
     private int jobID;
     private int payload;
     private int units;
@@ -45,5 +46,9 @@ public class Job {
 
     public int getJobID() {
         return this.jobID;
+    }
+
+    static void setMaxJobs(int maxJobs) {
+        Job.maxJobs = maxJobs;
     }
 }
